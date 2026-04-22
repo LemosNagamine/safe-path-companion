@@ -145,7 +145,7 @@ export function AlertOverlay({ active, estimatedSeconds, destinationName, onCanc
             </div>
 
             <button
-              onClick={() => { vibrate(0); onCancel(); }}
+              onClick={() => { vibrate([0]); onCancel(); }}
               className="w-full flex items-center justify-center gap-2 rounded-2xl bg-safe text-white py-4 font-semibold shadow-soft hover:scale-[1.02] transition-transform"
             >
               <Check className="h-5 w-5" /> Estou bem, cheguei!
@@ -178,7 +178,7 @@ export function AlertOverlay({ active, estimatedSeconds, destinationName, onCanc
           <a href="tel:180" className="rounded-2xl bg-white text-danger py-4 font-bold text-lg shadow-glow">Ligar 180</a>
         </div>
         <button
-          onClick={() => { vibrate(0); onCancel(); }}
+          onClick={() => { vibrate([0]); onCancel(); }}
           className="mt-6 inline-flex items-center gap-2 text-sm text-white/80 hover:text-white"
         >
           <X className="h-4 w-4" /> Falso alarme — encerrar
