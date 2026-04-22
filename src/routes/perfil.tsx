@@ -14,7 +14,8 @@ export const Route = createFileRoute("/perfil")({
 });
 
 function ProfilePage() {
-  const { contacts, userName } = useSafetyStore((s) => ({ contacts: s.contacts, userName: s.userName }));
+  const contacts = useSafetyStore((s) => s.contacts);
+  const userName = useSafetyStore((s) => s.userName);
   const [name, setName] = useState(userName);
   const [vibration, setVibration] = useState(true);
   const [autoCall, setAutoCall] = useState(true);

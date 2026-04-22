@@ -18,7 +18,7 @@ const steps = [
   { n: "04", icon: PhoneCall, title: "Emergência automática", desc: "Se não obtivermos resposta no prazo, abrimos o discador para 190 (PM) e 180 (Delegacia da Mulher) imediatamente." },
 ];
 
-export default function HowItWorksPage() {
+function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-6 py-12 md:py-20">
       <header className="text-center max-w-2xl mx-auto">
