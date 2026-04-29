@@ -21,13 +21,20 @@ type Props = {
   alert?: boolean;
 };
 
-const STREET_STYLE: Record<StreetWay["kind"], { casing: number; fill: number; color: string }> = {
-  primary: { casing: 14, fill: 10, color: "#fff5d6" },
-  secondary: { casing: 11, fill: 8, color: "#ffffff" },
-  residential: { casing: 8, fill: 6, color: "#ffffff" },
-  service: { casing: 5, fill: 3.5, color: "#ffffff" },
-  footway: { casing: 3, fill: 2, color: "#f4d8c0" },
+// Google Maps–like palette: white street fills, soft gray casings,
+// warm yellow tint reserved for arterial (primary) roads only.
+const STREET_STYLE: Record<
+  StreetWay["kind"],
+  { casing: number; fill: number; color: string; casingColor: string }
+> = {
+  primary:     { casing: 13, fill: 9,   color: "#ffe49a", casingColor: "#e6b864" },
+  secondary:   { casing: 10, fill: 7,   color: "#ffffff", casingColor: "#cfd3d8" },
+  residential: { casing: 7,  fill: 5,   color: "#ffffff", casingColor: "#d6dadf" },
+  service:     { casing: 4,  fill: 2.5, color: "#ffffff", casingColor: "#dfe2e6" },
+  footway:     { casing: 0,  fill: 1.6, color: "#b9b2a8", casingColor: "transparent" },
 };
+
+const STREET_ORDER = ["footway", "service", "residential", "secondary", "primary"] as const;
 
 export function StreetMap({ start, end, onRouteReady, progress = 0, alert = false }: Props) {
   const [route, setRoute] = useState<RouteResult | null>(null);
