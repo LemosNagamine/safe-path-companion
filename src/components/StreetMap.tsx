@@ -21,13 +21,20 @@ type Props = {
   alert?: boolean;
 };
 
-const STREET_STYLE: Record<StreetWay["kind"], { casing: number; fill: number; color: string }> = {
-  primary: { casing: 14, fill: 10, color: "#fff5d6" },
-  secondary: { casing: 11, fill: 8, color: "#ffffff" },
-  residential: { casing: 8, fill: 6, color: "#ffffff" },
-  service: { casing: 5, fill: 3.5, color: "#ffffff" },
-  footway: { casing: 3, fill: 2, color: "#f4d8c0" },
+// Google Maps–like palette: white street fills, soft gray casings,
+// warm yellow tint reserved for arterial (primary) roads only.
+const STREET_STYLE: Record<
+  StreetWay["kind"],
+  { casing: number; fill: number; color: string; casingColor: string }
+> = {
+  primary:     { casing: 13, fill: 9,   color: "#ffe49a", casingColor: "#e6b864" },
+  secondary:   { casing: 10, fill: 7,   color: "#ffffff", casingColor: "#cfd3d8" },
+  residential: { casing: 7,  fill: 5,   color: "#ffffff", casingColor: "#d6dadf" },
+  service:     { casing: 4,  fill: 2.5, color: "#ffffff", casingColor: "#dfe2e6" },
+  footway:     { casing: 0,  fill: 1.6, color: "#b9b2a8", casingColor: "transparent" },
 };
+
+const STREET_ORDER = ["footway", "service", "residential", "secondary", "primary"] as const;
 
 export function StreetMap({ start, end, onRouteReady, progress = 0, alert = false }: Props) {
   const [route, setRoute] = useState<RouteResult | null>(null);
@@ -116,8 +123,8 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
         <defs>
           <linearGradient id="mapBg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fdf6ee" />
-            <stop offset="100%" stopColor="#f7e9dc" />
+            <stop offset="0%" stopColor="#eef1f3" />
+            <stop offset="100%" stopColor="#e6eaee" />
           </linearGradient>
           <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="oklch(0.62 0.22 5)" />
@@ -132,7 +139,7 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
           </filter>
         </defs>
 
-        {/* Background */}
+        {/* Background — neutral land */}
         <rect width="1000" height="1000" fill="url(#mapBg)" />
 
         {/* Real parks / water */}
@@ -140,30 +147,31 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
           <path
             key={a.id}
             d={a.d}
-            fill={a.kind === "water" ? "#cfe6f0" : "#dfe9c8"}
-            opacity={a.kind === "water" ? 0.85 : 0.7}
+            fill={a.kind === "water" ? "#aadaf6" : "#c8e6c9"}
+            opacity={a.kind === "water" ? 0.95 : 0.85}
           />
         ))}
 
-        {/* Real streets — casing first, then fill, ordered by hierarchy */}
-        {(["service", "footway", "residential", "secondary", "primary"] as const).map((kind) => (
+        {/* Real streets — casing first, then fill, ordered low → high hierarchy */}
+        {STREET_ORDER.map((kind) => (
           <g key={`casing-${kind}`}>
-            {projectedStreets
-              .filter((s) => s.kind === kind)
-              .map((s) => (
-                <path
-                  key={s.id}
-                  d={s.d}
-                  stroke="#e8c9b0"
-                  strokeWidth={STREET_STYLE[kind].casing}
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
+            {STREET_STYLE[kind].casing > 0 &&
+              projectedStreets
+                .filter((s) => s.kind === kind)
+                .map((s) => (
+                  <path
+                    key={s.id}
+                    d={s.d}
+                    stroke={STREET_STYLE[kind].casingColor}
+                    strokeWidth={STREET_STYLE[kind].casing}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
           </g>
         ))}
-        {(["service", "footway", "residential", "secondary", "primary"] as const).map((kind) => (
+        {STREET_ORDER.map((kind) => (
           <g key={`fill-${kind}`}>
             {projectedStreets
               .filter((s) => s.kind === kind)
@@ -176,7 +184,8 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
                   fill="none"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={kind === "footway" ? "4 4" : undefined}
+                  strokeDasharray={kind === "footway" ? "3 4" : undefined}
+                  opacity={kind === "footway" ? 0.9 : 1}
                 />
               ))}
           </g>
