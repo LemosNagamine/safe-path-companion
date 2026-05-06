@@ -45,10 +45,19 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
       attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    map.on("load", () => setStyleReady(true));
+    map.on("load", () => {
+      setStyleReady(true);
+      map.resize();
+    });
     mapRef.current = map;
 
+    // Keep canvas sized to its container (fixes blank map when parent
+    // resizes after init, e.g. responsive grids / lazy layout).
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(containerRef.current);
+
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       setStyleReady(false);
