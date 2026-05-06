@@ -174,3 +174,15 @@
 .animate-pulse-ring { animation: pulse-ring 2s var(--ease-soft) infinite; }
 .animate-shake { animation: shake-soft 0.4s var(--ease-soft) infinite; }
 .animate-float-up { animation: float-up 0.5s var(--ease-soft) both; }
+
+.acalanto-map .maplibregl-map,
+.acalanto-map .maplibregl-canvas-container,
+.acalanto-map .maplibregl-canvas,
+.acalanto-map .maplibregl-control-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.acalanto-map .maplibregl-canvas {
+  inset: 0;
+}

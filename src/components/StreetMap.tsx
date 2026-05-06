@@ -24,6 +24,7 @@ const ROUTE_LINE = "acalanto-route-line";
 export function StreetMap({ start, end, onRouteReady, progress = 0, alert = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const startMarker = useRef<maplibregl.Marker | null>(null);
   const endMarker = useRef<maplibregl.Marker | null>(null);
   const moverMarker = useRef<maplibregl.Marker | null>(null);
@@ -36,29 +37,48 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
 
   // Init map once
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: STYLE_URL,
-      center: [-46.633, -23.55],
-      zoom: 12,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    map.on("load", () => {
-      setStyleReady(true);
-      map.resize();
-    });
-    mapRef.current = map;
+    const container = containerRef.current;
+    if (!container || mapRef.current) return;
 
-    // Keep canvas sized to its container (fixes blank map when parent
-    // resizes after init, e.g. responsive grids / lazy layout).
-    const ro = new ResizeObserver(() => map.resize());
-    ro.observe(containerRef.current);
+    let frameId = 0;
+
+    const ensureMap = () => {
+      if (mapRef.current) return;
+      const { width, height } = container.getBoundingClientRect();
+      if (width < 40 || height < 40) {
+        frameId = window.requestAnimationFrame(ensureMap);
+        return;
+      }
+
+      const map = new maplibregl.Map({
+        container,
+        style: STYLE_URL,
+        center: [-46.633, -23.55],
+        zoom: 12,
+        attributionControl: { compact: true },
+        trackResize: true,
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      map.on("load", () => {
+        setStyleReady(true);
+        window.requestAnimationFrame(() => map.resize());
+      });
+
+      resizeObserverRef.current = new ResizeObserver(() => {
+        window.requestAnimationFrame(() => map.resize());
+      });
+      resizeObserverRef.current.observe(container);
+      mapRef.current = map;
+    };
+
+    ensureMap();
 
     return () => {
-      ro.disconnect();
-      map.remove();
+      window.cancelAnimationFrame(frameId);
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      mapRef.current?.remove();
       mapRef.current = null;
       setStyleReady(false);
     };
@@ -143,7 +163,8 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
       (b, c) => b.extend(c as [number, number]),
       new maplibregl.LngLatBounds(route.coords[0] as [number, number], route.coords[0] as [number, number]),
     );
-    map.fitBounds(bounds, { padding: 60, duration: 700 });
+      map.fitBounds(bounds, { padding: 60, duration: 700 });
+      window.requestAnimationFrame(() => map.resize());
   }, [route, styleReady, alert]);
 
   // Update moving point along route based on progress
@@ -182,7 +203,7 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden rounded-3xl border border-border/60 bg-card ${
+      className={`acalanto-map relative w-full h-full min-h-[420px] overflow-hidden rounded-3xl border border-border/60 bg-card ${
         alert ? "ring-4 ring-danger/40" : ""
       }`}
     >
