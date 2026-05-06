@@ -1,69 +1,74 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  fetchRoute,
-  fetchMapContext,
-  bboxFromCoords,
-  makeProjector,
-  type LngLat,
-  type RouteResult,
-  type StreetWay,
-  type AreaFeature,
-  type BBox,
-} from "@/lib/routing";
-import { safetyStore, type DangerZone } from "@/lib/safety-store";
-import { Loader2, MapPin, Navigation } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { fetchRoute, type LngLat, type RouteResult } from "@/lib/routing";
+import { safetyStore } from "@/lib/safety-store";
+import { Loader2, MapPin } from "lucide-react";
 
 type Props = {
   start: LngLat | null;
   end: LngLat | null;
   onRouteReady?: (r: RouteResult) => void;
-  progress?: number; // 0..1, position along route (for the moving dot)
+  progress?: number;
   alert?: boolean;
 };
 
-// Google Maps–like palette: white street fills, soft gray casings,
-// warm yellow tint reserved for arterial (primary) roads only.
-const STREET_STYLE: Record<
-  StreetWay["kind"],
-  { casing: number; fill: number; color: string; casingColor: string }
-> = {
-  primary:     { casing: 13, fill: 9,   color: "#ffe49a", casingColor: "#e6b864" },
-  secondary:   { casing: 10, fill: 7,   color: "#ffffff", casingColor: "#cfd3d8" },
-  residential: { casing: 7,  fill: 5,   color: "#ffffff", casingColor: "#d6dadf" },
-  service:     { casing: 4,  fill: 2.5, color: "#ffffff", casingColor: "#dfe2e6" },
-  footway:     { casing: 0,  fill: 1.6, color: "#b9b2a8", casingColor: "transparent" },
-};
+// CARTO Positron — light, minimalist basemap (used by mapcn).
+// Matches our soft, on-brand aesthetic better than default OSM tiles.
+const STYLE_URL = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 
-const STREET_ORDER = ["footway", "service", "residential", "secondary", "primary"] as const;
+const ROUTE_SOURCE = "acalanto-route";
+const ROUTE_CASING = "acalanto-route-casing";
+const ROUTE_LINE = "acalanto-route-line";
 
 export function StreetMap({ start, end, onRouteReady, progress = 0, alert = false }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const startMarker = useRef<maplibregl.Marker | null>(null);
+  const endMarker = useRef<maplibregl.Marker | null>(null);
+  const moverMarker = useRef<maplibregl.Marker | null>(null);
+  const zoneMarkers = useRef<maplibregl.Marker[]>([]);
+
   const [route, setRoute] = useState<RouteResult | null>(null);
-  const [context, setContext] = useState<{ streets: StreetWay[]; areas: AreaFeature[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const zones = safetyStore.getState().zones;
+  const [styleReady, setStyleReady] = useState(false);
 
+  // Init map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: STYLE_URL,
+      center: [-46.633, -23.55],
+      zoom: 12,
+      attributionControl: { compact: true },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.on("load", () => setStyleReady(true));
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      setStyleReady(false);
+    };
+  }, []);
+
+  // Fetch route when start/end change
   useEffect(() => {
     if (!start || !end) {
       setRoute(null);
-      setContext(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError(null);
     fetchRoute(start, end)
-      .then(async (r) => {
+      .then((r) => {
         if (cancelled) return;
         setRoute(r);
         onRouteReady?.(r);
-        const bbox = bboxFromCoords(r.coords);
-        try {
-          const ctx = await fetchMapContext(bbox);
-          if (!cancelled) setContext(ctx);
-        } catch {
-          // context is optional; route still renders
-        }
       })
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setLoading(false));
@@ -72,228 +77,155 @@ export function StreetMap({ start, end, onRouteReady, progress = 0, alert = fals
     };
   }, [start?.[0], start?.[1], end?.[0], end?.[1]]);
 
-  const projector = useMemo(() => {
-    if (!route) return null;
-    const bbox = bboxFromCoords(route.coords);
-    return { ...makeProjector(bbox, 1000), bbox };
-  }, [route]);
+  // Render route + markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
 
-  const projectedRoute = useMemo(() => {
-    if (!projector || !route) return null;
-    return route.coords.map((c) => projector.project(c));
-  }, [projector, route]);
+    // Clear existing route layers/source
+    if (map.getLayer(ROUTE_LINE)) map.removeLayer(ROUTE_LINE);
+    if (map.getLayer(ROUTE_CASING)) map.removeLayer(ROUTE_CASING);
+    if (map.getSource(ROUTE_SOURCE)) map.removeSource(ROUTE_SOURCE);
 
-  const movingPoint = useMemo(() => {
-    if (!projectedRoute || projectedRoute.length === 0) return null;
-    if (projectedRoute.length < 2) return projectedRoute[0];
-    const idx = Math.min(projectedRoute.length - 1, Math.floor(progress * (projectedRoute.length - 1)));
-    return projectedRoute[idx];
-  }, [projectedRoute, progress]);
+    startMarker.current?.remove();
+    endMarker.current?.remove();
+    moverMarker.current?.remove();
+    startMarker.current = null;
+    endMarker.current = null;
+    moverMarker.current = null;
 
-  const pathD = useMemo(() => {
-    if (!projectedRoute) return "";
-    return projectedRoute.reduce(
-      (acc, p, i) => acc + (i === 0 ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`),
-      "",
+    if (!route || route.coords.length < 2) return;
+
+    map.addSource(ROUTE_SOURCE, {
+      type: "geojson",
+      data: {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: route.coords },
+      },
+    });
+    map.addLayer({
+      id: ROUTE_CASING,
+      type: "line",
+      source: ROUTE_SOURCE,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 },
+    });
+    map.addLayer({
+      id: ROUTE_LINE,
+      type: "line",
+      source: ROUTE_SOURCE,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": alert ? "#dc2a55" : "#e85d8a",
+        "line-width": 5,
+      },
+    });
+
+    startMarker.current = new maplibregl.Marker({ element: dotEl("#10b981", "Início") })
+      .setLngLat(route.coords[0])
+      .addTo(map);
+    endMarker.current = new maplibregl.Marker({ element: dotEl("#e85d8a", "Destino") })
+      .setLngLat(route.coords[route.coords.length - 1])
+      .addTo(map);
+
+    // Fit bounds
+    const bounds = route.coords.reduce(
+      (b, c) => b.extend(c as [number, number]),
+      new maplibregl.LngLatBounds(route.coords[0] as [number, number], route.coords[0] as [number, number]),
     );
-  }, [projectedRoute]);
+    map.fitBounds(bounds, { padding: 60, duration: 700 });
+  }, [route, styleReady, alert]);
 
-  const projectedStreets = useMemo(() => {
-    if (!projector || !context) return [];
-    return context.streets.map((s) => ({
-      id: s.id,
-      kind: s.kind,
-      d: pointsToPath(s.coords.map((c) => projector.project(c))),
-    }));
-  }, [projector, context]);
+  // Update moving point along route based on progress
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !route || route.coords.length < 2) return;
+    const idx = Math.min(route.coords.length - 1, Math.floor(progress * (route.coords.length - 1)));
+    const pos = route.coords[idx] as [number, number];
+    if (!moverMarker.current) {
+      moverMarker.current = new maplibregl.Marker({ element: pulseEl(alert) }).setLngLat(pos).addTo(map);
+    } else {
+      moverMarker.current.setLngLat(pos);
+    }
+  }, [progress, route, alert]);
 
-  const projectedAreas = useMemo(() => {
-    if (!projector || !context) return [];
-    return context.areas.map((a) => ({
-      id: a.id,
-      kind: a.kind,
-      d: pointsToClosedPath(a.coords.map((c) => projector.project(c))),
-    }));
-  }, [projector, context]);
+  // Render danger/caution zones (mock, near São Paulo center)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    zoneMarkers.current.forEach((m) => m.remove());
+    zoneMarkers.current = [];
 
-  const zoneViewBoxScale = 1; // zones are mock points already in 0..1000
+    const zones = safetyStore.getState().zones;
+    // Map mock x/y (0..1000) to a small area around current view center.
+    const center = map.getCenter();
+    zones.forEach((z) => {
+      const lng = center.lng + ((z.x - 500) / 500) * 0.04;
+      const lat = center.lat - ((z.y - 500) / 500) * 0.03;
+      const marker = new maplibregl.Marker({ element: zoneEl(z.level) })
+        .setLngLat([lng, lat])
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(`${z.name} — ${z.reason}`))
+        .addTo(map);
+      zoneMarkers.current.push(marker);
+    });
+  }, [styleReady, route]);
 
   return (
-    <div className={`relative w-full h-full overflow-hidden rounded-3xl border border-border/60 ${alert ? "ring-4 ring-danger/40" : ""}`}>
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
-        <defs>
-          <linearGradient id="mapBg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#eef1f3" />
-            <stop offset="100%" stopColor="#e6eaee" />
-          </linearGradient>
-          <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="oklch(0.62 0.22 5)" />
-            <stop offset="100%" stopColor="oklch(0.55 0.24 350)" />
-          </linearGradient>
-          <filter id="routeGlow">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
+    <div
+      className={`relative w-full h-full overflow-hidden rounded-3xl border border-border/60 bg-card ${
+        alert ? "ring-4 ring-danger/40" : ""
+      }`}
+    >
+      <div ref={containerRef} className="absolute inset-0" />
 
-        {/* Background — neutral land */}
-        <rect width="1000" height="1000" fill="url(#mapBg)" />
-
-        {/* Real parks / water */}
-        {projectedAreas.map((a) => (
-          <path
-            key={a.id}
-            d={a.d}
-            fill={a.kind === "water" ? "#aadaf6" : "#c8e6c9"}
-            opacity={a.kind === "water" ? 0.95 : 0.85}
-          />
-        ))}
-
-        {/* Real streets — casing first, then fill, ordered low → high hierarchy */}
-        {STREET_ORDER.map((kind) => (
-          <g key={`casing-${kind}`}>
-            {STREET_STYLE[kind].casing > 0 &&
-              projectedStreets
-                .filter((s) => s.kind === kind)
-                .map((s) => (
-                  <path
-                    key={s.id}
-                    d={s.d}
-                    stroke={STREET_STYLE[kind].casingColor}
-                    strokeWidth={STREET_STYLE[kind].casing}
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
-          </g>
-        ))}
-        {STREET_ORDER.map((kind) => (
-          <g key={`fill-${kind}`}>
-            {projectedStreets
-              .filter((s) => s.kind === kind)
-              .map((s) => (
-                <path
-                  key={s.id}
-                  d={s.d}
-                  stroke={STREET_STYLE[kind].color}
-                  strokeWidth={STREET_STYLE[kind].fill}
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray={kind === "footway" ? "3 4" : undefined}
-                  opacity={kind === "footway" ? 0.9 : 1}
-                />
-              ))}
-          </g>
-        ))}
-
-        {/* Danger / caution zones (mock, in 0..1000 space) */}
-        {zones.map((z) => (
-          <ZoneMarker key={z.id} zone={z} scale={zoneViewBoxScale} />
-        ))}
-
-        {/* Route */}
-        {pathD && (
-          <>
-            <path d={pathD} stroke="white" strokeWidth="14" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.9" />
-            <path
-              d={pathD}
-              stroke="url(#routeGrad)"
-              strokeWidth="9"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              filter="url(#routeGlow)"
-              style={{
-                strokeDasharray: 4000,
-                strokeDashoffset: 4000,
-                animation: "draw-route 2.2s var(--ease-soft) forwards",
-              }}
-            />
-          </>
-        )}
-
-        {/* Start + End markers */}
-        {projectedRoute && projectedRoute.length > 0 && (
-          <>
-            <Marker x={projectedRoute[0].x} y={projectedRoute[0].y} color="oklch(0.7 0.12 160)" label="Início" />
-            <Marker x={projectedRoute.at(-1)!.x} y={projectedRoute.at(-1)!.y} color="oklch(0.6 0.22 5)" label="Destino" />
-          </>
-        )}
-
-        {/* Moving user dot */}
-        {movingPoint && (
-          <g>
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="22" fill="oklch(0.62 0.18 5 / 0.25)" className="animate-pulse-ring" />
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="13" fill="white" stroke="oklch(0.62 0.18 5)" strokeWidth="3" />
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="6" fill="oklch(0.62 0.18 5)" />
-          </g>
-        )}
-      </svg>
-
-      {/* Loading / error overlays */}
-      {loading && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-card/95 backdrop-blur px-4 py-2 text-xs font-medium shadow-card">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          Calculando a melhor rota…
+      {(loading || (!route && !error)) && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-background/40 backdrop-blur-[2px]">
+          <div className="flex items-center gap-2 rounded-full bg-card/90 px-4 py-2 shadow-soft border border-border/60">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <MapPin className="h-4 w-4 text-primary" />}
+            <span className="text-xs font-medium text-foreground/80">
+              {loading ? "Calculando a rota mais segura..." : "Informe origem e destino para ver a rota"}
+            </span>
+          </div>
         </div>
       )}
+
       {error && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-destructive/10 text-destructive px-4 py-2 text-xs font-medium">
+        <div className="absolute top-3 left-3 right-3 rounded-xl bg-destructive/95 text-destructive-foreground px-3 py-2 text-xs shadow-card">
           {error}
         </div>
       )}
-      {!start || !end ? (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="rounded-2xl bg-card/90 backdrop-blur px-6 py-4 text-center shadow-card max-w-xs">
-            <Navigation className="h-6 w-6 text-primary mx-auto mb-2" />
-            <p className="text-sm font-medium text-foreground">Defina origem e destino</p>
-            <p className="text-xs text-muted-foreground mt-1">Calcularemos a rota mais segura para você</p>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
 
-function pointsToPath(pts: { x: number; y: number }[]) {
-  if (!pts.length) return "";
-  return pts.reduce(
-    (acc, p, i) => acc + (i === 0 ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`),
-    "",
-  );
+function dotEl(color: string, label: string) {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;";
+  wrap.innerHTML = `
+    <span style="background:white;color:#3a1d2e;font:600 10px/1 'Plus Jakarta Sans',system-ui;padding:3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12);border:1px solid rgba(0,0,0,.06);white-space:nowrap;">${label}</span>
+    <span style="display:block;width:18px;height:18px;border-radius:999px;background:white;border:4px solid ${color};box-shadow:0 2px 6px rgba(0,0,0,.18);"></span>
+  `;
+  return wrap;
 }
 
-function pointsToClosedPath(pts: { x: number; y: number }[]) {
-  return pointsToPath(pts) + " Z";
+function pulseEl(alert: boolean) {
+  const c = alert ? "#dc2a55" : "#e85d8a";
+  const el = document.createElement("div");
+  el.style.cssText = `position:relative;width:22px;height:22px;`;
+  el.innerHTML = `
+    <span style="position:absolute;inset:0;border-radius:999px;background:${c};opacity:.25;animation:acal-pulse 1.6s ease-out infinite;"></span>
+    <span style="position:absolute;inset:5px;border-radius:999px;background:${c};border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.25);"></span>
+    <style>@keyframes acal-pulse{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.8);opacity:0}}</style>
+  `;
+  return el;
 }
 
-function ZoneMarker({ zone, scale }: { zone: DangerZone; scale: number }) {
-  const color = zone.level === "danger" ? "oklch(0.6 0.22 25)" : "oklch(0.78 0.16 70)";
-  return (
-    <g>
-      <circle cx={zone.x * scale} cy={zone.y * scale} r={zone.radius} fill={color} opacity="0.12" />
-      <circle cx={zone.x * scale} cy={zone.y * scale} r={zone.radius * 0.6} fill={color} opacity="0.18" />
-      <circle cx={zone.x * scale} cy={zone.y * scale} r="10" fill={color} />
-      <circle cx={zone.x * scale} cy={zone.y * scale} r="4" fill="white" />
-    </g>
-  );
-}
-
-function Marker({ x, y, color, label }: { x: number; y: number; color: string; label: string }) {
-  return (
-    <g>
-      <circle cx={x} cy={y} r="16" fill="white" stroke={color} strokeWidth="4" />
-      <circle cx={x} cy={y} r="6" fill={color} />
-      <text x={x} y={y - 24} textAnchor="middle" fontSize="16" fontWeight="600" fill="oklch(0.32 0.08 350)" style={{ paintOrder: "stroke", stroke: "white", strokeWidth: 4 } as React.CSSProperties}>
-        {label}
-      </text>
-    </g>
-  );
+function zoneEl(level: "caution" | "danger") {
+  const c = level === "danger" ? "#dc2a55" : "#f5a524";
+  const el = document.createElement("div");
+  el.style.cssText = `width:16px;height:16px;border-radius:999px;background:${c};border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;`;
+  return el;
 }
 
 export function MapLegend() {
