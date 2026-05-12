@@ -123,14 +123,22 @@ function ProfilePage() {
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between py-3 border-b border-border/50 last:border-0 cursor-pointer">
-      <span className="text-sm text-foreground">{label}</span>
+    <label className="flex items-center justify-between gap-4 py-3 border-b border-border/50 last:border-0 cursor-pointer">
+      <span className="text-sm text-foreground flex-1 min-w-0">{label}</span>
       <button
         type="button"
+        role="switch"
+        aria-checked={value}
         onClick={() => onChange(!value)}
-        className={`relative h-6 w-11 rounded-full transition-colors ${value ? "bg-primary" : "bg-muted"}`}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+          value ? "bg-primary" : "bg-muted"
+        }`}
       >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${value ? "translate-x-5" : "translate-x-0.5"}`} />
+        <span
+          className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-soft transition-transform duration-200 ${
+            value ? "translate-x-5" : "translate-x-0"
+          }`}
+        />
       </button>
     </label>
   );
