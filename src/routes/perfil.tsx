@@ -59,7 +59,7 @@ function ProfilePage() {
             <h2 className="font-display text-2xl text-plum">Contatos de emergência</h2>
             <span className="text-xs rounded-full bg-blush px-3 py-1 text-primary font-semibold">{contacts.length}</span>
           </div>
-          <p className="text-sm text-muted-foreground">Quem ligamos quando você precisa de ajuda.</p>
+          <p className="text-sm text-muted-foreground">Quem ligamos quando você precisa de ajuda. Ative o sino para permitir alertas automáticos (ex.: modo Uber).</p>
 
           <ul className="mt-5 space-y-2">
             {contacts.map((c) => (
