@@ -28,7 +28,7 @@ function ProfilePage() {
   function addContact(e: React.FormEvent) {
     e.preventDefault();
     if (!cName || !cPhone) return;
-    safetyStore.addContact({ name: cName, phone: cPhone, relation: cRel || "Contato" });
+    safetyStore.addContact({ name: cName, phone: cPhone, relation: cRel || "Contato", notify: true });
     setCName(""); setCPhone(""); setCRel("");
   }
 
