@@ -31,6 +31,22 @@ function MapPage() {
   const [error, setError] = useState<string | null>(null);
   const [alertActive, setAlertActive] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [mode, setMode] = useState<TravelMode>("walk");
+  const [carMode, setCarMode] = useState<CarMode | null>(null);
+  const [uberSent, setUberSent] = useState(false);
+  const contacts = useSafetyStore((s) => s.contacts);
+  const allowedContacts = contacts.filter((c) => c.notify);
+
+  function notifyContactsUber() {
+    if (allowedContacts.length === 0) return;
+    const msg = `Estou a caminho de ${destName || "meu destino"} via Uber. Origem: ${originName || "local atual"}. Acompanhe meu trajeto pelo Frida.`;
+    const numbers = allowedContacts.map((c) => c.phone.replace(/\D/g, "")).filter(Boolean).join(",");
+    try {
+      const url = `sms:${numbers}?&body=${encodeURIComponent(msg)}`;
+      window.location.href = url;
+    } catch {}
+    setUberSent(true);
+  }
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
