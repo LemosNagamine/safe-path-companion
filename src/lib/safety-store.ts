@@ -114,6 +114,10 @@ export const safetyStore = {
     state.contacts = state.contacts.filter((c) => c.id !== id);
     notify();
   },
+  setContactNotify(id: string, notifyFlag: boolean) {
+    state.contacts = state.contacts.map((c) => (c.id === id ? { ...c, notify: notifyFlag } : c));
+    notify();
+  },
   setUserName(name: string) {
     state.userName = name;
     notify();
