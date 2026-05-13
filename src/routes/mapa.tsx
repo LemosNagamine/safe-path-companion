@@ -3,7 +3,11 @@ import { useState } from "react";
 import { StreetMap, MapLegend } from "@/components/StreetMap";
 import { AlertOverlay } from "@/components/AlertOverlay";
 import { geocode, type LngLat, type RouteResult } from "@/lib/routing";
-import { Search, Navigation, Shield, Clock, Loader2, MapPin } from "lucide-react";
+import { useSafetyStore } from "@/lib/safety-store";
+import { Search, Navigation, Shield, Clock, Loader2, MapPin, Footprints, Car, Phone, Send } from "lucide-react";
+
+type TravelMode = "walk" | "car";
+type CarMode = "uber" | "own";
 
 export const Route = createFileRoute("/mapa")({
   head: () => ({
