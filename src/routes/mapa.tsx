@@ -57,7 +57,6 @@ function MapPage() {
   const walkMinutes = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
   const driveMinutes = route ? Math.max(1, Math.round((distKm / 25) * 60)) : 0;
   const formatTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
-  const minutes = walkMinutes;
   const km = distKm.toFixed(1);
 
   return (
