@@ -72,8 +72,8 @@ const initialZones: DangerZone[] = [
 ];
 
 const initialContacts: EmergencyContact[] = [
-  { id: "e1", name: "Polícia Militar", phone: "190", relation: "Emergência" },
-  { id: "e2", name: "Delegacia da Mulher", phone: "180", relation: "Apoio especializado" },
+  { id: "e1", name: "Polícia Militar", phone: "190", relation: "Emergência", notify: true },
+  { id: "e2", name: "Delegacia da Mulher", phone: "180", relation: "Apoio especializado", notify: true },
 ];
 
 type State = {
