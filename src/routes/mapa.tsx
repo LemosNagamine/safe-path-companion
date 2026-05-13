@@ -109,8 +109,13 @@ function MapPage() {
             <div className="rounded-3xl bg-gradient-warm p-5 animate-float-up">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Trajeto pronto</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <Stat icon={Clock} label="Tempo" value={`${minutes} min`} />
+                <Stat icon={Clock} label="A pé" value={formatTime(walkMinutes)} />
                 <Stat icon={Navigation} label="Distância" value={`${km} km`} />
+              </div>
+              <div className="mt-2 flex items-center gap-2 rounded-2xl bg-card/70 backdrop-blur px-3 py-2">
+                <Clock className="h-3 w-3 text-muted-foreground" />
+                <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">De carro</span>
+                <span className="ml-auto font-display text-base text-plum tabular-nums">{formatTime(driveMinutes)}</span>
               </div>
               <div className="mt-3 text-xs text-foreground/75 space-y-1">
                 <p className="flex gap-1.5"><MapPin className="h-3 w-3 text-safe shrink-0 mt-0.5" /> {originName}</p>
