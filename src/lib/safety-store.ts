@@ -26,6 +26,7 @@ export type EmergencyContact = {
   name: string;
   phone: string;
   relation: string;
+  notify: boolean;
 };
 
 const initialComments: StreetComment[] = [
