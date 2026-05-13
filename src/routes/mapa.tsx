@@ -127,15 +127,80 @@ function MapPage() {
           {route && (
             <div className="rounded-3xl bg-gradient-warm p-5 animate-float-up">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Trajeto pronto</p>
+
+              {/* Mode picker */}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <ModeButton
+                  active={mode === "walk"}
+                  onClick={() => { setMode("walk"); setCarMode(null); setUberSent(false); }}
+                  icon={<Footprints className="h-4 w-4" />}
+                  label="A pé"
+                  hint={formatTime(walkMinutes)}
+                />
+                <ModeButton
+                  active={mode === "car"}
+                  onClick={() => { setMode("car"); }}
+                  icon={<Car className="h-4 w-4" />}
+                  label="De carro"
+                  hint={formatTime(driveMinutes)}
+                />
+              </div>
+
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <Stat icon={Clock} label="A pé" value={formatTime(walkMinutes)} />
+                <Stat icon={mode === "car" ? Car : Footprints} label="Tempo" value={formatTime(mode === "car" ? driveMinutes : walkMinutes)} />
                 <Stat icon={Navigation} label="Distância" value={`${km} km`} />
               </div>
-              <div className="mt-2 flex items-center gap-2 rounded-2xl bg-card/70 backdrop-blur px-3 py-2">
-                <Clock className="h-3 w-3 text-muted-foreground" />
-                <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">De carro</span>
-                <span className="ml-auto font-display text-base text-plum tabular-nums">{formatTime(driveMinutes)}</span>
-              </div>
+
+              {mode === "car" && (
+                <div className="mt-3 space-y-2 animate-float-up">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Como você vai?</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <ModeButton
+                      active={carMode === "uber"}
+                      onClick={() => setCarMode("uber")}
+                      icon={<Send className="h-4 w-4" />}
+                      label="Uber / 99"
+                      hint="Avisa contatos"
+                    />
+                    <ModeButton
+                      active={carMode === "own"}
+                      onClick={() => { setCarMode("own"); setUberSent(false); }}
+                      icon={<Car className="h-4 w-4" />}
+                      label="Carro próprio"
+                      hint="Modo proteção"
+                    />
+                  </div>
+
+                  {carMode === "uber" && (
+                    <div className="rounded-2xl bg-card/80 backdrop-blur p-3 space-y-2">
+                      <p className="text-xs text-foreground/80">
+                        Vamos avisar {allowedContacts.length} contato{allowedContacts.length === 1 ? "" : "s"} permitido{allowedContacts.length === 1 ? "" : "s"} com a sua rota.
+                      </p>
+                      {allowedContacts.length === 0 ? (
+                        <p className="text-[11px] text-destructive">Nenhum contato com permissão. Vá em Perfil para ativar.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {allowedContacts.map((c) => (
+                            <li key={c.id} className="flex items-center gap-2 text-xs">
+                              <Phone className="h-3 w-3 text-primary" />
+                              <span className="font-medium">{c.name}</span>
+                              <span className="text-muted-foreground">{c.phone}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <button
+                        onClick={notifyContactsUber}
+                        disabled={allowedContacts.length === 0}
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-xs font-semibold shadow-soft disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" /> {uberSent ? "Avisado ✓" : "Avisar contatos agora"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-3 text-xs text-foreground/75 space-y-1">
                 <p className="flex gap-1.5"><MapPin className="h-3 w-3 text-safe shrink-0 mt-0.5" /> {originName}</p>
                 <p className="flex gap-1.5"><MapPin className="h-3 w-3 text-primary shrink-0 mt-0.5" /> {destName}</p>
