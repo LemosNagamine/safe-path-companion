@@ -267,3 +267,22 @@ function Stat({ icon: Icon, label, value }: { icon: any; label: string; value: s
     </div>
   );
 }
+
+function ModeButton({ active, onClick, icon, label, hint }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; hint: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-start gap-1 rounded-2xl border px-3 py-2.5 text-left transition-all ${
+        active
+          ? "border-primary bg-primary/10 text-plum shadow-soft"
+          : "border-border bg-card/70 text-foreground/80 hover:bg-card"
+      }`}
+    >
+      <div className="flex items-center gap-1.5 text-xs font-semibold">
+        {icon} {label}
+      </div>
+      <span className="text-[10px] text-muted-foreground tabular-nums">{hint}</span>
+    </button>
+  );
+}
