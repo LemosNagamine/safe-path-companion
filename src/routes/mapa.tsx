@@ -50,8 +50,15 @@ function MapPage() {
     setDestination("Estação da Luz, São Paulo");
   }
 
-  const minutes = route ? Math.max(1, Math.round(route.duration / 60)) : 0;
-  const km = route ? (route.distance / 1000).toFixed(1) : "0";
+  // Tempo realista calculado pela distância:
+  // caminhada urbana ~4,8 km/h (com semáforos, esquinas e travessias)
+  // carro em trânsito urbano ~25 km/h média
+  const distKm = route ? route.distance / 1000 : 0;
+  const walkMinutes = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
+  const driveMinutes = route ? Math.max(1, Math.round((distKm / 25) * 60)) : 0;
+  const formatTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
+  const minutes = walkMinutes;
+  const km = distKm.toFixed(1);
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6 py-6 md:py-10">
