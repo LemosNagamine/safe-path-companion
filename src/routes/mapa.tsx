@@ -50,8 +50,14 @@ function MapPage() {
     setDestination("Estação da Luz, São Paulo");
   }
 
-  const minutes = route ? Math.max(1, Math.round(route.duration / 60)) : 0;
-  const km = route ? (route.distance / 1000).toFixed(1) : "0";
+  // Tempo realista calculado pela distância:
+  // caminhada urbana ~4,8 km/h (com semáforos, esquinas e travessias)
+  // carro em trânsito urbano ~25 km/h média
+  const distKm = route ? route.distance / 1000 : 0;
+  const walkMinutes = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
+  const driveMinutes = route ? Math.max(1, Math.round((distKm / 25) * 60)) : 0;
+  const formatTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
+  const km = distKm.toFixed(1);
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6 py-6 md:py-10">
@@ -102,8 +108,13 @@ function MapPage() {
             <div className="rounded-3xl bg-gradient-warm p-5 animate-float-up">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Trajeto pronto</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <Stat icon={Clock} label="Tempo" value={`${minutes} min`} />
+                <Stat icon={Clock} label="A pé" value={formatTime(walkMinutes)} />
                 <Stat icon={Navigation} label="Distância" value={`${km} km`} />
+              </div>
+              <div className="mt-2 flex items-center gap-2 rounded-2xl bg-card/70 backdrop-blur px-3 py-2">
+                <Clock className="h-3 w-3 text-muted-foreground" />
+                <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">De carro</span>
+                <span className="ml-auto font-display text-base text-plum tabular-nums">{formatTime(driveMinutes)}</span>
               </div>
               <div className="mt-3 text-xs text-foreground/75 space-y-1">
                 <p className="flex gap-1.5"><MapPin className="h-3 w-3 text-safe shrink-0 mt-0.5" /> {originName}</p>
