@@ -72,6 +72,16 @@ function ProfilePage() {
                   <p className="text-xs text-muted-foreground">{c.relation} · <a href={`tel:${c.phone}`} className="text-primary hover:underline">{c.phone}</a></p>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={c.notify}
+                  onClick={() => safetyStore.setContactNotify(c.id, !c.notify)}
+                  title={c.notify ? "Receberá alertas" : "Não receberá alertas"}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${c.notify ? "bg-primary" : "bg-muted"}`}
+                >
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-soft transition-transform duration-200 ${c.notify ? "translate-x-5" : "translate-x-0"}`} />
+                </button>
+                <button
                   onClick={() => safetyStore.removeContact(c.id)}
                   className="h-9 w-9 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive flex items-center justify-center transition-colors"
                   aria-label="Remover"
