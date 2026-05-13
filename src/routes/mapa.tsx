@@ -8,7 +8,7 @@ import { Search, Navigation, Shield, Clock, Loader2, MapPin } from "lucide-react
 export const Route = createFileRoute("/mapa")({
   head: () => ({
     meta: [
-      { title: "Mapa interativo — Acalanto" },
+      { title: "Mapa interativo — Frida" },
       { name: "description", content: "Calcule a rota mais segura e ative o modo proteção durante o trajeto." },
     ],
   }),

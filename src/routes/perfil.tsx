@@ -6,7 +6,7 @@ import { User, Phone, Plus, Trash2, Heart, Shield } from "lucide-react";
 export const Route = createFileRoute("/perfil")({
   head: () => ({
     meta: [
-      { title: "Meu perfil — Acalanto" },
+      { title: "Meu perfil — Frida" },
       { name: "description", content: "Configure seus contatos de emergência e preferências de proteção." },
     ],
   }),

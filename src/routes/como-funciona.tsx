@@ -4,8 +4,8 @@ import { MapPin, Shield, Vibrate, PhoneCall, Check, ArrowRight } from "lucide-re
 export const Route = createFileRoute("/como-funciona")({
   head: () => ({
     meta: [
-      { title: "Como funciona — Acalanto" },
-      { name: "description", content: "Entenda passo a passo como o Acalanto te protege durante o trajeto." },
+      { title: "Como funciona — Frida" },
+      { name: "description", content: "Entenda passo a passo como o Frida te protege durante o trajeto." },
     ],
   }),
   component: HowItWorksPage,
