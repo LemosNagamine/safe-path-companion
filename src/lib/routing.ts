@@ -1,9 +1,6 @@
 export type LngLat = [number, number];
-
 export type RouteResult = { coords: LngLat[]; distance: number; duration: number };
-
 export type BBox = { minLng: number; maxLng: number; minLat: number; maxLat: number };
-
 export type StreetWay = { id: number; coords: LngLat[]; kind: "primary" | "secondary" | "residential" | "footway" | "service" };
 
 export type AreaFeature = { id: number; coords: LngLat[]; kind: "park" | "water" | "building" };
