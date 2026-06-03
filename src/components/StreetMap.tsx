@@ -1,210 +1,208 @@
-import { useEffect, useMemo, useState } from "react";
-import { fetchRoute, bboxFromCoords, project, type LngLat, type RouteResult } from "@/lib/routing";
-import { safetyStore, type DangerZone } from "@/lib/safety-store";
-import { Loader2, MapPin, Navigation } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { Loader2, MapPin } from "lucide-react";
+import { fetchRoute, type LngLat, type RouteResult } from "@/lib/routing";
+import { safetyStore } from "@/lib/safety-store";
 
 type Props = {
   start: LngLat | null;
   end: LngLat | null;
   onRouteReady?: (r: RouteResult) => void;
-  progress?: number; // 0..1, position along route (for the moving dot)
+  progress?: number;
   alert?: boolean;
 };
 
-// Hand-drawn decorative streets that frame the real route, so the map
-// looks rich even before/while OSRM responds.
-const decorStreets = [
-  "M 0 200 Q 250 220 500 180 T 1000 220",
-  "M 0 420 Q 300 380 600 440 T 1000 400",
-  "M 0 640 Q 200 680 500 620 T 1000 660",
-  "M 0 860 Q 350 820 700 880 T 1000 840",
-  "M 200 0 Q 240 250 180 500 T 220 1000",
-  "M 480 0 Q 520 300 460 600 T 500 1000",
-  "M 760 0 Q 800 280 740 540 T 780 1000",
-];
+const STYLE_URL = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
+const SRC = "frida-route";
+const LAYER_CASE = "frida-route-casing";
+const LAYER_LINE = "frida-route-line";
 
 export function StreetMap({ start, end, onRouteReady, progress = 0, alert = false }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const ro = useRef<ResizeObserver | null>(null);
+  const mA = useRef<maplibregl.Marker | null>(null);
+  const mB = useRef<maplibregl.Marker | null>(null);
+  const mM = useRef<maplibregl.Marker | null>(null);
+  const mZ = useRef<maplibregl.Marker[]>([]);
+
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const zones = safetyStore.getState().zones;
+  const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!start || !end) {
-      setRoute(null);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    fetchRoute(start, end)
-      .then((r) => {
-        if (cancelled) return;
-        setRoute(r);
-        onRouteReady?.(r);
-      })
-      .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
+    const c = box.current;
+    if (!c || map.current) return;
+    let fid = 0;
+    const boot = () => {
+      if (map.current) return;
+      const { width, height } = c.getBoundingClientRect();
+      if (width < 40 || height < 40) {
+        fid = window.requestAnimationFrame(boot);
+        return;
+      }
+      const m = new maplibregl.Map({
+        container: c,
+        style: STYLE_URL,
+        center: [-46.633, -23.55],
+        zoom: 12,
+        attributionControl: { compact: true },
+        trackResize: true,
+      });
+      m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      m.on("load", () => {
+        setReady(true);
+        window.requestAnimationFrame(() => m.resize());
+      });
+      ro.current = new ResizeObserver(() => window.requestAnimationFrame(() => m.resize()));
+      ro.current.observe(c);
+      map.current = m;
     };
+    boot();
+    return () => {
+      window.cancelAnimationFrame(fid);
+      ro.current?.disconnect();
+      ro.current = null;
+      map.current?.remove();
+      map.current = null;
+      setReady(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!start || !end) { setRoute(null); return; }
+    let dead = false;
+    setLoading(true);
+    setErr(null);
+    fetchRoute(start, end)
+      .then((r) => { if (dead) return; setRoute(r); onRouteReady?.(r); })
+      .catch((e) => !dead && setErr(e.message))
+      .finally(() => !dead && setLoading(false));
+    return () => { dead = true; };
   }, [start?.[0], start?.[1], end?.[0], end?.[1]]);
 
-  const projected = useMemo(() => {
-    if (!route) return null;
-    const bbox = bboxFromCoords(route.coords);
-    const pts = route.coords.map((c) => project(c, bbox));
-    return { pts, bbox };
-  }, [route]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
 
-  // Position of the moving dot along the path
-  const movingPoint = useMemo(() => {
-    if (!projected) return null;
-    const { pts } = projected;
-    if (pts.length < 2) return pts[0];
-    const idx = Math.min(pts.length - 1, Math.floor(progress * (pts.length - 1)));
-    return pts[idx];
-  }, [projected, progress]);
+    if (m.getLayer(LAYER_LINE)) m.removeLayer(LAYER_LINE);
+    if (m.getLayer(LAYER_CASE)) m.removeLayer(LAYER_CASE);
+    if (m.getSource(SRC)) m.removeSource(SRC);
 
-  const pathD = useMemo(() => {
-    if (!projected) return "";
-    return projected.pts.reduce((acc, p, i) => acc + (i === 0 ? `M ${p.x} ${p.y}` : ` L ${p.x} ${p.y}`), "");
-  }, [projected]);
+    mA.current?.remove();
+    mB.current?.remove();
+    mM.current?.remove();
+    mA.current = null;
+    mB.current = null;
+    mM.current = null;
+
+    if (!route || route.coords.length < 2) return;
+
+    m.addSource(SRC, {
+      type: "geojson",
+      data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.coords } },
+    });
+    m.addLayer({
+      id: LAYER_CASE, type: "line", source: SRC,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 },
+    });
+    m.addLayer({
+      id: LAYER_LINE, type: "line", source: SRC,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": alert ? "#dc2a55" : "#e85d8a", "line-width": 5 },
+    });
+
+    mA.current = new maplibregl.Marker({ element: dot("#10b981", "Início") }).setLngLat(route.coords[0]).addTo(m);
+    mB.current = new maplibregl.Marker({ element: dot("#e85d8a", "Destino") }).setLngLat(route.coords[route.coords.length - 1]).addTo(m);
+
+    const b = route.coords.reduce(
+      (acc, c) => acc.extend(c as [number, number]),
+      new maplibregl.LngLatBounds(route.coords[0] as [number, number], route.coords[0] as [number, number]),
+    );
+    m.fitBounds(b, { padding: 60, duration: 700 });
+    window.requestAnimationFrame(() => m.resize());
+  }, [route, ready, alert]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !route || route.coords.length < 2) return;
+    const i = Math.min(route.coords.length - 1, Math.floor(progress * (route.coords.length - 1)));
+    const p = route.coords[i] as [number, number];
+    if (!mM.current) {
+      mM.current = new maplibregl.Marker({ element: pulse(alert) }).setLngLat(p).addTo(m);
+    } else {
+      mM.current.setLngLat(p);
+    }
+  }, [progress, route, alert]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    mZ.current.forEach((x) => x.remove());
+    mZ.current = [];
+    const zones = safetyStore.getState().zones;
+    const ctr = m.getCenter();
+    zones.forEach((z) => {
+      const lng = ctr.lng + ((z.x - 500) / 500) * 0.04;
+      const lat = ctr.lat - ((z.y - 500) / 500) * 0.03;
+      const k = new maplibregl.Marker({ element: zone(z.level) })
+        .setLngLat([lng, lat])
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(`${z.name} — ${z.reason}`))
+        .addTo(m);
+      mZ.current.push(k);
+    });
+  }, [ready, route]);
 
   return (
-    <div className={`relative w-full h-full overflow-hidden rounded-3xl border border-border/60 ${alert ? "ring-4 ring-danger/40" : ""}`}>
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
-        <defs>
-          <radialGradient id="mapBg" cx="50%" cy="40%">
-            <stop offset="0%" stopColor="oklch(0.98 0.02 30)" />
-            <stop offset="100%" stopColor="oklch(0.93 0.04 15)" />
-          </radialGradient>
-          <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="oklch(0.62 0.22 5)" />
-            <stop offset="100%" stopColor="oklch(0.55 0.24 350)" />
-          </linearGradient>
-          <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1" fill="oklch(0.7 0.05 10 / 0.25)" />
-          </pattern>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        {/* Background */}
-        <rect width="1000" height="1000" fill="url(#mapBg)" />
-        <rect width="1000" height="1000" fill="url(#dots)" />
-
-        {/* Decorative parks */}
-        <ellipse cx="150" cy="500" rx="110" ry="80" fill="var(--map-park)" opacity="0.55" />
-        <ellipse cx="850" cy="700" rx="130" ry="95" fill="var(--map-park)" opacity="0.55" />
-        <ellipse cx="600" cy="200" rx="80" ry="60" fill="var(--map-park)" opacity="0.45" />
-
-        {/* Decorative streets (rendered always for richness) */}
-        {decorStreets.map((d, i) => (
-          <g key={i}>
-            <path d={d} stroke="oklch(0.88 0.02 15)" strokeWidth="22" fill="none" strokeLinecap="round" />
-            <path d={d} stroke="white" strokeWidth="14" fill="none" strokeLinecap="round" />
-            <path d={d} stroke="oklch(0.92 0.03 20)" strokeWidth="0.6" strokeDasharray="6 8" fill="none" />
-          </g>
-        ))}
-
-        {/* Danger / caution zones */}
-        {zones.map((z) => (
-          <ZoneMarker key={z.id} zone={z} />
-        ))}
-
-        {/* Route */}
-        {pathD && (
-          <>
-            <path d={pathD} stroke="oklch(0.55 0.2 5 / 0.18)" strokeWidth="22" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <path
-              d={pathD}
-              stroke="url(#routeGrad)"
-              strokeWidth="10"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              filter="url(#glow)"
-              style={{
-                strokeDasharray: 4000,
-                strokeDashoffset: 4000,
-                animation: "draw-route 2.2s var(--ease-soft) forwards",
-              }}
-            />
-            <path d={pathD} stroke="white" strokeWidth="2" strokeDasharray="4 8" fill="none" opacity="0.7" />
-          </>
-        )}
-
-        {/* Start + End markers */}
-        {projected && (
-          <>
-            <Marker x={projected.pts[0].x} y={projected.pts[0].y} color="oklch(0.7 0.12 160)" label="Início" />
-            <Marker x={projected.pts.at(-1)!.x} y={projected.pts.at(-1)!.y} color="oklch(0.6 0.22 5)" label="Destino" />
-          </>
-        )}
-
-        {/* Moving user dot */}
-        {movingPoint && (
-          <g>
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="22" fill="oklch(0.62 0.18 5 / 0.25)" className="animate-pulse-ring" style={{ transformOrigin: `${movingPoint.x}px ${movingPoint.y}px` } as React.CSSProperties} />
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="14" fill="white" stroke="oklch(0.62 0.18 5)" strokeWidth="3" />
-            <circle cx={movingPoint.x} cy={movingPoint.y} r="6" fill="oklch(0.62 0.18 5)" />
-          </g>
-        )}
-      </svg>
-
-      {/* Loading / error overlays */}
-      {loading && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-card/95 backdrop-blur px-4 py-2 text-xs font-medium shadow-card">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          Calculando a melhor rota…
-        </div>
-      )}
-      {error && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-destructive/10 text-destructive px-4 py-2 text-xs font-medium">
-          {error}
-        </div>
-      )}
-      {!start || !end ? (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="rounded-2xl bg-card/90 backdrop-blur px-6 py-4 text-center shadow-card max-w-xs">
-            <Navigation className="h-6 w-6 text-primary mx-auto mb-2" />
-            <p className="text-sm font-medium text-foreground">Defina origem e destino</p>
-            <p className="text-xs text-muted-foreground mt-1">Calcularemos a rota mais segura para você</p>
+    <div className={`frida-map relative w-full h-full min-h-[420px] overflow-hidden rounded-3xl border border-border/60 bg-card ${alert ? "ring-4 ring-danger/40" : ""}`}>
+      <div ref={box} className="absolute inset-0" />
+      {(loading || (!route && !err)) && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-background/40 backdrop-blur-[2px]">
+          <div className="flex items-center gap-2 rounded-full bg-card/90 px-4 py-2 shadow-soft border border-border/60">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <MapPin className="h-4 w-4 text-primary" />}
+            <span className="text-xs font-medium text-foreground/80">
+              {loading ? "Calculando a rota mais segura..." : "Informe origem e destino para ver a rota"}
+            </span>
           </div>
         </div>
-      ) : null}
+      )}
+      {err && (
+        <div className="absolute top-3 left-3 right-3 rounded-xl bg-destructive/95 text-destructive-foreground px-3 py-2 text-xs shadow-card">{err}</div>
+      )}
     </div>
   );
 }
 
-function ZoneMarker({ zone }: { zone: DangerZone }) {
-  const color = zone.level === "danger" ? "oklch(0.6 0.22 25)" : "oklch(0.78 0.16 70)";
-  return (
-    <g>
-      <circle cx={zone.x} cy={zone.y} r={zone.radius} fill={color} opacity="0.12" />
-      <circle cx={zone.x} cy={zone.y} r={zone.radius * 0.6} fill={color} opacity="0.18" />
-      <circle cx={zone.x} cy={zone.y} r="10" fill={color} />
-      <circle cx={zone.x} cy={zone.y} r="4" fill="white" />
-    </g>
-  );
+function dot(color: string, label: string) {
+  const w = document.createElement("div");
+  w.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;";
+  w.innerHTML = `
+    <span style="background:white;color:#3a1d2e;font:600 10px/1 'Plus Jakarta Sans',system-ui;padding:3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12);border:1px solid rgba(0,0,0,.06);white-space:nowrap;">${label}</span>
+    <span style="display:block;width:18px;height:18px;border-radius:999px;background:white;border:4px solid ${color};box-shadow:0 2px 6px rgba(0,0,0,.18);"></span>
+  `;
+  return w;
 }
 
-function Marker({ x, y, color, label }: { x: number; y: number; color: string; label: string }) {
-  return (
-    <g>
-      <circle cx={x} cy={y} r="18" fill="white" stroke={color} strokeWidth="4" />
-      <circle cx={x} cy={y} r="7" fill={color} />
-      <text x={x} y={y - 28} textAnchor="middle" fontSize="18" fontWeight="600" fill="oklch(0.32 0.08 350)" style={{ paintOrder: "stroke", stroke: "white", strokeWidth: 4 }}>
-        {label}
-      </text>
-    </g>
-  );
+function pulse(alert: boolean) {
+  const c = alert ? "#dc2a55" : "#e85d8a";
+  const el = document.createElement("div");
+  el.style.cssText = `position:relative;width:22px;height:22px;`;
+  el.innerHTML = `
+    <span style="position:absolute;inset:0;border-radius:999px;background:${c};opacity:.25;animation:fr-pulse 1.6s ease-out infinite;"></span>
+    <span style="position:absolute;inset:5px;border-radius:999px;background:${c};border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.25);"></span>
+    <style>@keyframes fr-pulse{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.8);opacity:0}}</style>
+  `;
+  return el;
+}
+
+function zone(level: "caution" | "danger") {
+  const c = level === "danger" ? "#dc2a55" : "#f5a524";
+  const el = document.createElement("div");
+  el.style.cssText = `width:16px;height:16px;border-radius:999px;background:${c};border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;`;
+  return el;
 }
 
 export function MapLegend() {

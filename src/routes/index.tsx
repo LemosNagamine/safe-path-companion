@@ -4,21 +4,27 @@ import { Shield, MapPin, Users, Bell, ArrowRight, Heart, Sparkles } from "lucide
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Acalanto — caminhe segura" },
+      { title: "Frida — caminhe segura" },
       { name: "description", content: "Aplicativo de segurança para mulheres com rotas inteligentes, modo de proteção e check-in automático." },
     ],
   }),
   component: HomePage,
 });
 
+const features = [
+  { icon: MapPin, title: "Rotas inteligentes", desc: "Calculamos o caminho mais seguro evitando áreas escuras e isoladas." },
+  { icon: Bell, title: "Modo proteção", desc: "Cronômetro automático no trajeto e check-in obrigatório ao chegar." },
+  { icon: Shield, title: "Emergência ativa", desc: "Se você não responder em 5 min, ligamos para a polícia e delegacia." },
+  { icon: Users, title: "Comunidade", desc: "Comentários reais de outras mulheres sobre cada rua e bairro." },
+];
+
 function HomePage() {
   return (
     <div>
-      {/* Hero */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-hero" />
-        <div className="absolute -top-32 -right-20 h-80 w-80 rounded-full bg-rose-soft/40 blur-3xl" />
-        <div className="absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute inset-0 bg-gradient-hero pointer-events-none" />
+        <div className="absolute -top-32 -right-20 h-80 w-80 rounded-full bg-rose-soft/40 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-primary/15 blur-3xl pointer-events-none" />
 
         <div className="relative mx-auto max-w-7xl px-4 md:px-6 py-16 md:py-28 grid lg:grid-cols-[1.1fr_1fr] gap-12 items-center">
           <div>
@@ -30,20 +36,14 @@ function HomePage() {
               <span className="italic text-primary">com confiança.</span>
             </h1>
             <p className="mt-6 text-lg text-foreground/75 max-w-xl leading-relaxed">
-              Acalanto detecta áreas isoladas, calcula sua rota mais segura e fica de olho no seu trajeto.
+              Frida detecta áreas isoladas, calcula sua rota mais segura e fica de olho no seu trajeto.
               Se algo der errado, agimos por você.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/mapa"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground shadow-glow hover:scale-[1.03] transition-transform"
-              >
+              <Link to="/mapa" className="inline-flex items-center gap-2 rounded-full bg-gradient-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground shadow-glow hover:scale-[1.03] transition-transform">
                 Iniciar trajeto seguro <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/como-funciona"
-                className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card/60 backdrop-blur px-7 py-3.5 text-sm font-semibold text-plum hover:bg-card transition-colors"
-              >
+              <Link to="/como-funciona" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card/60 backdrop-blur px-7 py-3.5 text-sm font-semibold text-plum hover:bg-card transition-colors">
                 Como funciona
               </Link>
             </div>
@@ -58,7 +58,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Phone mock */}
           <div className="relative mx-auto w-full max-w-sm">
             <div className="absolute -inset-6 bg-gradient-primary opacity-20 blur-3xl rounded-full" />
             <div className="relative aspect-[9/19] rounded-[3rem] bg-plum p-3 shadow-glow">
@@ -97,7 +96,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Features */}
       <section className="mx-auto max-w-7xl px-4 md:px-6 py-20">
         <div className="text-center max-w-2xl mx-auto">
           <span className="text-xs font-semibold uppercase tracking-widest text-primary">Como te protegemos</span>
@@ -118,10 +116,9 @@ function HomePage() {
         </div>
       </section>
 
-      {/* CTA */}
       <section className="mx-auto max-w-7xl px-4 md:px-6 pb-20">
         <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-primary p-10 md:p-16 text-center shadow-glow">
-          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle at 20% 30%, white 0px, transparent 50%), radial-gradient(circle at 80% 70%, white 0px, transparent 50%)" }} />
+          <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 30%, white 0px, transparent 50%), radial-gradient(circle at 80% 70%, white 0px, transparent 50%)" }} />
           <Heart className="h-10 w-10 text-primary-foreground mx-auto" />
           <h2 className="mt-4 font-display text-4xl md:text-5xl text-primary-foreground">Você não está sozinha.</h2>
           <p className="mt-4 text-primary-foreground/85 max-w-xl mx-auto">
@@ -135,10 +132,3 @@ function HomePage() {
     </div>
   );
 }
-
-const features = [
-  { icon: MapPin, title: "Rotas inteligentes", desc: "Calculamos o caminho mais seguro evitando áreas escuras e isoladas." },
-  { icon: Bell, title: "Modo proteção", desc: "Cronômetro automático no trajeto e check-in obrigatório ao chegar." },
-  { icon: Shield, title: "Emergência ativa", desc: "Se você não responder em 5 min, ligamos para a polícia e delegacia." },
-  { icon: Users, title: "Comunidade", desc: "Comentários reais de outras mulheres sobre cada rua e bairro." },
-];
