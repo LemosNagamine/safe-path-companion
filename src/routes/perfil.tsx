@@ -34,7 +34,6 @@ function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-6 py-10">
-      {/* Header */}
       <header className="rounded-[2.5rem] bg-gradient-warm p-8 md:p-10 relative overflow-hidden">
         <div className="absolute -top-12 -right-12 h-48 w-48 rounded-full bg-primary/15 blur-3xl" />
         <div className="relative flex items-center gap-5">
@@ -53,7 +52,6 @@ function ProfilePage() {
       </header>
 
       <div className="mt-8 grid lg:grid-cols-[1fr_360px] gap-6">
-        {/* Emergency contacts */}
         <section className="rounded-3xl bg-card border border-border/60 p-6 shadow-card">
           <div className="flex items-center justify-between mb-1">
             <h2 className="font-display text-2xl text-plum">Contatos de emergência</h2>
@@ -102,7 +100,6 @@ function ProfilePage() {
           </form>
         </section>
 
-        {/* Preferences */}
         <aside className="space-y-4">
           <div className="rounded-3xl bg-card border border-border/60 p-6 shadow-card">
             <h2 className="font-display text-xl text-plum mb-4">Preferências</h2>

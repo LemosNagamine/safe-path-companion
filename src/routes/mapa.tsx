@@ -126,7 +126,6 @@ function MapPage() {
             <div className="rounded-3xl bg-gradient-warm p-5 animate-float-up">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Trajeto pronto</p>
 
-              {/* Mode picker */}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <ModeButton
                   active={mode === "walk"}
@@ -219,7 +218,6 @@ function MapPage() {
           </div>
         </aside>
 
-        {/* Map */}
         <div className="relative h-[60vh] lg:h-[80vh] min-h-[480px]">
           <StreetMap
             start={start}
