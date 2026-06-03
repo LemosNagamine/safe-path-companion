@@ -1,5 +1,4 @@
 import { Outlet, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
-
 import appCss from "../styles.css?url";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -9,15 +8,8 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="font-display text-7xl text-plum">404</h1>
         <h2 className="mt-4 font-display text-2xl text-foreground">Caminho não encontrado</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Esta página não existe. Vamos te levar de volta com segurança.
-        </p>
-        <a
-          href="/"
-          className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow"
-        >
-          Voltar para o início
-        </a>
+        <p className="mt-2 text-sm text-muted-foreground">Esta página não existe. Vamos te levar de volta com segurança.</p>
+        <a href="/" className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow">Voltar para o início</a>
       </div>
     </div>
   );
@@ -50,9 +42,7 @@ export const Route = createRootRoute({
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <head>
-        <HeadContent />
-      </head>
+      <head><HeadContent /></head>
       <body>
         {children}
         <Scripts />
@@ -65,9 +55,7 @@ function RootComponent() {
   return (
     <div className="min-h-screen flex flex-col pb-20 md:pb-0">
       <SiteHeader />
-      <main className="flex-1">
-        <Outlet />
-      </main>
+      <main className="flex-1"><Outlet /></main>
     </div>
   );
 }

@@ -70,20 +70,18 @@ function MapPage() {
     setDestination("Estação da Luz, São Paulo");
   }
 
-  // Tempo realista calculado pela distância:
-  // caminhada urbana ~4,8 km/h (com semáforos, esquinas e travessias)
-  // carro em trânsito urbano ~25 km/h média
   const distKm = route ? route.distance / 1000 : 0;
   const walkMinutes = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
   const driveMinutes = route ? Math.max(1, Math.round((distKm / 25) * 60)) : 0;
   const formatTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
   const km = distKm.toFixed(1);
 
+
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6 py-6 md:py-10">
       <div className="grid lg:grid-cols-[380px_1fr] gap-6">
-        {/* Sidebar */}
         <aside className="space-y-4">
+
           <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-card">
             <h1 className="font-display text-2xl text-plum">Para onde vamos?</h1>
             <p className="text-sm text-muted-foreground mt-1">Calculamos a melhor rota e ativamos sua proteção.</p>
@@ -128,7 +126,6 @@ function MapPage() {
             <div className="rounded-3xl bg-gradient-warm p-5 animate-float-up">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">Trajeto pronto</p>
 
-              {/* Mode picker */}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <ModeButton
                   active={mode === "walk"}
@@ -221,7 +218,6 @@ function MapPage() {
           </div>
         </aside>
 
-        {/* Map */}
         <div className="relative h-[60vh] lg:h-[80vh] min-h-[480px]">
           <StreetMap
             start={start}
