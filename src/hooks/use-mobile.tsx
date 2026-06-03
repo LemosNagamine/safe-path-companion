@@ -1,19 +1,15 @@
 import * as React from "react";
 
-const MOBILE_BREAKPOINT = 768;
+const BP = 768;
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
-
+  const [m, setM] = React.useState<boolean | undefined>(undefined);
   React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    };
-    mql.addEventListener("change", onChange);
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    return () => mql.removeEventListener("change", onChange);
+    const mql = window.matchMedia(`(max-width: ${BP - 1}px)`);
+    const fn = () => setM(window.innerWidth < BP);
+    mql.addEventListener("change", fn);
+    setM(window.innerWidth < BP);
+    return () => mql.removeEventListener("change", fn);
   }, []);
-
-  return !!isMobile;
+  return !!m;
 }

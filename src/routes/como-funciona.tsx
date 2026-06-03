@@ -53,8 +53,8 @@ function HowItWorksPage() {
         ))}
       </div>
 
-      {/* Promises */}
       <section className="mt-20 rounded-[2.5rem] bg-gradient-warm p-8 md:p-12">
+
         <h2 className="font-display text-3xl text-plum text-center">O que prometemos a você</h2>
         <ul className="mt-8 grid sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
           {[

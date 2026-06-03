@@ -47,7 +47,6 @@ function CommentsPage() {
       </header>
 
       <div className="mt-10 grid lg:grid-cols-[1fr_360px] gap-6">
-        {/* Feed */}
         <div>
           <div className="flex flex-wrap gap-3 items-center justify-between mb-5">
             <div className="flex gap-2">
@@ -78,8 +77,8 @@ function CommentsPage() {
           </div>
         </div>
 
-        {/* Form */}
         <aside className="lg:sticky lg:top-24 self-start">
+
           <form onSubmit={submit} className="rounded-3xl bg-gradient-warm p-6 shadow-card space-y-4">
             <div>
               <h2 className="font-display text-2xl text-plum">Deixar relato</h2>
