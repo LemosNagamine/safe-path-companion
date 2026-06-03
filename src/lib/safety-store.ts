@@ -93,6 +93,15 @@ const state: State = {
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
+const makeId = () => {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {}
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
 export const safetyStore = {
   getState: () => state,
   subscribe(cb: () => void) {
@@ -101,15 +110,16 @@ export const safetyStore = {
   },
   addComment(c: Omit<StreetComment, "id" | "createdAt">) {
     state.comments = [
-      { ...c, id: crypto.randomUUID(), createdAt: Date.now() },
+      { ...c, id: makeId(), createdAt: Date.now() },
       ...state.comments,
     ];
     notify();
   },
   addContact(c: Omit<EmergencyContact, "id">) {
-    state.contacts = [...state.contacts, { ...c, id: crypto.randomUUID() }];
+    state.contacts = [...state.contacts, { ...c, id: makeId() }];
     notify();
   },
+
   removeContact(id: string) {
     state.contacts = state.contacts.filter((c) => c.id !== id);
     notify();
