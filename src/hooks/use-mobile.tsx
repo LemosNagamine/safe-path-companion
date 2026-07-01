@@ -1,15 +1,20 @@
+// hookzinho pra saber se ta em tela de celular
+// (usa 768px de breakpoint, igual o md do tailwind)
 import * as React from "react";
 
-const BP = 768;
+const BREAKPOINT = 768;
 
 export function useIsMobile() {
-  const [m, setM] = React.useState<boolean | undefined>(undefined);
+  const [mobile, setMobile] = React.useState<boolean | undefined>(undefined);
+
   React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${BP - 1}px)`);
-    const fn = () => setM(window.innerWidth < BP);
-    mql.addEventListener("change", fn);
-    setM(window.innerWidth < BP);
-    return () => mql.removeEventListener("change", fn);
+    const mql = window.matchMedia(`(max-width: ${BREAKPOINT - 1}px)`);
+    const handler = () => setMobile(window.innerWidth < BREAKPOINT);
+    mql.addEventListener("change", handler);
+    // primeira leitura, senao volta undefined no SSR
+    setMobile(window.innerWidth < BREAKPOINT);
+    return () => mql.removeEventListener("change", handler);
   }, []);
-  return !!m;
+
+  return !!mobile;
 }

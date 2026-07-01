@@ -1,3 +1,5 @@
+// modo protecao — o coracao do app
+// fluxo: in-transit (cronometro) -> awaiting-checkin (5min pra responder) -> calling (emergencia)
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Phone, Check, X, Vibrate } from "lucide-react";
 
@@ -11,17 +13,20 @@ type Props = {
   onProgress?: (p: number) => void;
 };
 
+// 5 minutos pra confirmar chegada. depois disso, emergencia.
 const CHECKIN_WINDOW = 5 * 60;
 
+// formata segundos em MM:SS
 const fmt = (s: number) => {
   const m = Math.floor(s / 60);
   const x = Math.floor(s % 60);
   return `${m.toString().padStart(2, "0")}:${x.toString().padStart(2, "0")}`;
 };
 
-const buzz = (p: number[]) => {
+// vibra o celular. se nao suporta (desktop), ignora silenciosamente
+const buzz = (padrao: number[]) => {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    try { navigator.vibrate(p); } catch {}
+    try { navigator.vibrate(padrao); } catch { /* ignora */ }
   }
 };
 

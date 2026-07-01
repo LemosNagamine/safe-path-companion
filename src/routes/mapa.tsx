@@ -20,31 +20,50 @@ export const Route = createFileRoute("/mapa")({
 });
 
 function MapPage() {
+  // inputs de texto (o que a usuaria digita)
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
+
+  // nomes ja "limpos" depois da geocodificacao
   const [originName, setOriginName] = useState("");
   const [destName, setDestName] = useState("");
+
+  // coordenadas reais que vao pro mapa
   const [start, setStart] = useState<LngLat | null>(null);
   const [end, setEnd] = useState<LngLat | null>(null);
+
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // modo protecao (cronometro rodando)
   const [alertActive, setAlertActive] = useState(false);
   const [progress, setProgress] = useState(0);
+
+  // a pe ou de carro? se carro, uber ou proprio?
   const [mode, setMode] = useState<TravelMode>("walk");
   const [carMode, setCarMode] = useState<CarMode | null>(null);
   const [uberSent, setUberSent] = useState(false);
+
   const contacts = useSafetyStore((s) => s.contacts);
+  // so avisa quem a usuaria deixou marcado como "notify"
   const allowedContacts = contacts.filter((c) => c.notify);
 
+  // dispara SMS pros contatos permitidos avisando que ta indo de uber
+  // (so funciona em celular, no desktop o link sms: nao faz nada)
   function notifyContactsUber() {
     if (allowedContacts.length === 0) return;
     const msg = `Estou a caminho de ${destName || "meu destino"} via Uber. Origem: ${originName || "local atual"}. Acompanhe meu trajeto pelo Frida.`;
-    const numbers = allowedContacts.map((c) => c.phone.replace(/\D/g, "")).filter(Boolean).join(",");
+    const numbers = allowedContacts
+      .map((c) => c.phone.replace(/\D/g, ""))
+      .filter(Boolean)
+      .join(",");
     try {
       const url = `sms:${numbers}?&body=${encodeURIComponent(msg)}`;
       window.location.href = url;
-    } catch {}
+    } catch {
+      // silencia — celular sem app de SMS, ignora
+    }
     setUberSent(true);
   }
 
@@ -53,9 +72,12 @@ function MapPage() {
     setError(null);
     setSearching(true);
     try {
+      // duas requests em paralelo, mais rapido
       const [a, b] = await Promise.all([geocode(origin), geocode(destination)]);
       if (!a || !b) throw new Error("Não encontramos um dos endereços. Tente algo mais específico.");
-      setStart(a.coord); setEnd(b.coord);
+      setStart(a.coord);
+      setEnd(b.coord);
+      // corta o display_name pra caber na sidebar
       setOriginName(a.name.split(",").slice(0, 2).join(", "));
       setDestName(b.name.split(",").slice(0, 2).join(", "));
     } catch (err: any) {
@@ -65,14 +87,16 @@ function MapPage() {
     }
   }
 
+  // atalho pra testar rapido sem digitar
   function useExample() {
     setOrigin("Praça da Sé, São Paulo");
     setDestination("Estação da Luz, São Paulo");
   }
 
+  // estimativas grosseiras — 4.8 km/h a pe, 25 km/h de carro (transito da cidade)
   const distKm = route ? route.distance / 1000 : 0;
-  const walkMinutes = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
-  const driveMinutes = route ? Math.max(1, Math.round((distKm / 25) * 60)) : 0;
+  const walkMinutes  = route ? Math.max(1, Math.round((distKm / 4.8) * 60)) : 0;
+  const driveMinutes = route ? Math.max(1, Math.round((distKm / 25)  * 60)) : 0;
   const formatTime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
   const km = distKm.toFixed(1);
 
