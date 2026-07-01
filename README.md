@@ -1,8 +1,9 @@
-# Frida — Rodando localmente no VSCode
+## Frida
 
-App de segurança para mulheres com mapa customizado, rotas reais (OSRM) e modo de alerta.
+**Objetivo:**
+ App de segurança para mulheres com mapa customizado, rotas reais (OSRM) e modo de alerta.
 
-## Pré-requisitos
+## Recursos necessarios
 
 - **Node.js 20+**: https://nodejs.org
 - ou **Bun 1.1+**: https://bun.sh
@@ -17,12 +18,12 @@ App de segurança para mulheres com mapa customizado, rotas reais (OSRM) e modo 
 
 ## Passo a passo
 
-### 1. Abrir o projeto
+- **1° Passo: Abra o projeto**
 ```bash
 code .
 ```
 
-### 2. Instalar dependências
+- **2° Passo: Instalar os requisitos**
 ```bash
 npm install
 ```
@@ -31,7 +32,7 @@ ou
 bun install
 ```
 
-### 3. Rodar em modo desenvolvimento
+- 3° **Passo: Iniciar pelo modo desenvolvimento**
 ```bash
 npm run dev
 ```
@@ -39,16 +40,14 @@ ou
 ```bash
 bun run dev
 ```
+**OBS:**
+ abra em "http://localhost:8080"!
 
-Abre em http://localhost:8080.
-
-### 4. Build de produção
+- 4° Passo: Construa o projeto
 ```bash
 npm run build
 npm run preview
 ```
-
----
 
 ## Estrutura
 
@@ -76,21 +75,29 @@ src/
 
 ## Problemas comuns
 
-### Cannot find module / Failed to resolve import
+ **"Cannot find module / Failed to resolve import"**
+
+ SOLUÇÃO: 
 ```bash
 rm -rf node_modules package-lock.json bun.lockb
 npm install
 ```
 
-### Porta 8080 ocupada
+ **"Porta 8080 ocupada"**
+
+ SOLUÇÃO:
 ```bash
 npm run dev -- --port 3000
 ```
 
-### Mapa em branco / "Falha ao buscar rota"
+**"Mapa em branco / Falha ao buscar rota"**
+
+SOLUÇÃO:
 OSRM e Nominatim têm rate-limit público. Aguarde e tente de novo.
 
-### Vibração não funciona
+**"Vibração não funciona"**
+
+SOLUÇÃO:
 `navigator.vibrate` só roda em dispositivos móveis (Android/Chrome).
 
 ---
